@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "supabase-wantcar": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@supabase/mcp-server-supabase@latest",
+        "--read-only",
+        "--project-ref=gkhragajudaweahuxupx"
+      ],
+      "env": {
+        "SUPABASE_ACCESS_TOKEN": "sbp_9ac2238e698dd6768e90d1dae249026e80111375"
+      }
+    }
+  }
+}

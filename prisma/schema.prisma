@@ -1,0 +1,203 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 사용자 (구매자/딜러 공통)
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  phone         String?
+  role          UserRole  @default(BUYER)
+  profileImage  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // 구매자로서의 관계
+  requests      CarRequest[]
+  
+  // 딜러로서의 관계
+  dealerProfile DealerProfile?
+  bids          Bid[]
+  
+  @@map("users")
+}
+
+// 딜러 프로필
+model DealerProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessName    String
+  businessNumber  String   @unique
+  address         String
+  region          String
+  description     String?
+  rating          Float    @default(0)
+  totalReviews    Int      @default(0)
+  isVerified      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  @@map("dealer_profiles")
+}
+
+// 차량 요청 (구매자가 작성)
+model CarRequest {
+  id            String       @id @default(cuid())
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // 차량 정보
+  brand         String       // 브랜드 (현대, 기아, BMW 등)
+  model         String       // 모델 (소나타, K5, 320i 등)
+  yearFrom      Int          // 연식 시작
+  yearTo        Int          // 연식 끝
+  mileageMax    Int?         // 최대 주행거리
+  fuelType      String?      // 연료타입 (가솔린, 디젤, 하이브리드 등)
+  transmission  String?      // 변속기 (자동, 수동)
+  
+  // 구매 조건
+  budgetMin     Int          // 최소 예산
+  budgetMax     Int          // 최대 예산
+  region        String       // 희망 지역
+  color         String?      // 색상
+  options       String[]     // 필수 옵션들
+  
+  // 기타 정보
+  description   String?      // 추가 요청사항
+  status        RequestStatus @default(ACTIVE)
+  expiresAt     DateTime     // 요청 만료일
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  
+  // 관계
+  bids          Bid[]
+  
+  @@map("car_requests")
+}
+
+// 입찰 (딜러가 제출)
+model Bid {
+  id            String      @id @default(cuid())
+  requestId     String
+  request       CarRequest  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  dealerId      String
+  dealer        User        @relation(fields: [dealerId], references: [id], onDelete: Cascade)
+  
+  // 제안 차량 정보
+  vehicleId     String      @unique
+  vehicle       Vehicle     @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  
+  // 제안 내용
+  offerPrice    Int         // 제안 가격
+  description   String?     // 딜러 코멘트
+  
+  // 상태
+  status        BidStatus   @default(PENDING)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  
+  @@map("bids")
+}
+
+// 차량 정보
+model Vehicle {
+  id              String   @id @default(cuid())
+  
+  // 기본 정보
+  brand           String
+  model           String
+  year            Int
+  mileage         Int
+  fuelType        String
+  transmission    String
+  color           String
+  
+  // 상세 정보
+  engine          String?
+  displacement    String?
+  options         String[]
+  accidentHistory String?  // 사고이력
+  
+  // 이미지
+  images          String[]
+  
+  // 가격 정보
+  price           Int
+  negotiable      Boolean  @default(true)
+  
+  // 상태
+  condition       String   // 차량 상태 (우수, 양호, 보통 등)
+  inspectionDate  DateTime? // 점검일
+  
+  // 메타 정보
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // 관계
+  bid             Bid?
+  
+  @@map("vehicles")
+}
+
+// 거래 (계약 성사)
+model Transaction {
+  id            String          @id @default(cuid())
+  requestId     String          @unique
+  bidId         String          @unique
+  buyerId       String
+  sellerId      String
+  vehicleId     String
+  
+  // 거래 정보
+  finalPrice    Int
+  paymentMethod String
+  contractDate  DateTime
+  deliveryDate  DateTime?
+  
+  // 상태
+  status        TransactionStatus @default(PENDING)
+  
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  
+  @@map("transactions")
+}
+
+// Enums
+enum UserRole {
+  BUYER
+  DEALER
+  ADMIN
+}
+
+enum RequestStatus {
+  ACTIVE      // 활성 - 입찰 받는 중
+  EXPIRED     // 만료
+  MATCHED     // 매칭 완료 (딜러 선택함)
+  CANCELLED   // 취소
+}
+
+enum BidStatus {
+  PENDING     // 대기 중
+  ACCEPTED    // 선택됨
+  REJECTED    // 거절됨
+  EXPIRED     // 만료
+}
+
+enum TransactionStatus {
+  PENDING     // 계약 대기
+  CONFIRMED   // 계약 확정
+  PAID        // 결제 완료
+  COMPLETED   // 거래 완료
+  CANCELLED   // 거래 취소
+}

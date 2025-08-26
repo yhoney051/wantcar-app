@@ -1,0 +1,16 @@
+node_modules/
+.next/
+out/
+dist/
+build/
+.log
+.env
+.env.
+.vercel/
+.turbo/
+coverage/
+.DS_Store
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+nul
